@@ -63,13 +63,19 @@ def check_slippage(quote_out: float, actual_out: float) -> Verdict:
 
 def pre_trade_check(router, buy_tax, sell_tax, liquidity_usd, sell_usd,
                     quote_out, actual_out, whitelist=None) -> Verdict:
-    """按代价从低到高依次校验，任一条不过即中止。"""
-    for v in (
-        check_router(router, whitelist),
-        check_tax(buy_tax, sell_tax),
-        check_liquidity(liquidity_usd, sell_usd),
-        check_slippage(quote_out, actual_out),
-    ):
-        if not v.ok:
-            return v
+    """按代价从低到高依次校验，任一条不过即中止。
+
+    注意用 lambda 延迟求值：若直接写成元组字面量，
+    四个函数会在循环开始前全部执行完，"短路"就是假的。
+    """
+    checks = (
+        lambda: check_router(router, whitelist),
+        lambda: check_tax(buy_tax, sell_tax),
+        lambda: check_liquidity(liquidity_usd, sell_usd),
+        lambda: check_slippage(quote_out, actual_out),
+    )
+    for check in checks:
+        verdict = check()
+        if not verdict.ok:
+            return verdict
     return Verdict(True)
